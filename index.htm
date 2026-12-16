@@ -391,7 +391,7 @@ loadRrweb();
     };
   })();
 </script>
-<!-- حفظ كل طلبية مؤكدة عبر واتساب تلقائياً داخل جدول orders في Supabase -->
+<!-- حفظ كل طلبية مؤكدة عبر WhatsApp us تلقائياً في Supabase (مع keepalive) -->
 <script>
   (function () {
     var SUPABASE_URL = 'https://rjcryvjfpukfnsbxicci.supabase.co';
@@ -400,6 +400,7 @@ loadRrweb();
     function sendOrderToSupabase(order) {
       fetch(SUPABASE_URL + '/rest/v1/orders', {
         method: 'POST',
+        keepalive: true,
         headers: {
           'Content-Type': 'application/json',
           'apikey': SUPABASE_ANON_KEY,
@@ -413,21 +414,15 @@ loadRrweb();
           items: order.items || 'طلب من المتجر',
           status: 'جديد'
         })
-      }).then(function (res) {
-        if (!res.ok) {
-          res.text().then(function (t) { console.error('Supabase error:', res.status, t); });
-        } else {
-          console.log('Order saved to Supabase successfully!');
-        }
       }).catch(function (err) {
-        console.error('Supabase fetch error:', err);
+        console.error('Supabase error:', err);
       });
     }
 
     function extractOrderData(waUrl) {
       var data = { customer_name: '', phone: '', wilaya: '', items: '' };
 
-      // 1. استخراج تفاصيل المنتجات من رابط الواتساب إن وجدت
+      // 1. استخراج نص الطلبية والمنتج من رابط الواتساب إن وجد
       try {
         var u = new URL(waUrl);
         var txt = decodeURIComponent(u.searchParams.get('text') || '');
@@ -465,19 +460,33 @@ loadRrweb();
     }
 
     var lastSentTime = 0;
+    function handleTrigger(waUrl) {
+      if (Date.now() - lastSentTime > 3000) {
+        lastSentTime = Date.now();
+        var orderData = extractOrderData(waUrl || '');
+        sendOrderToSupabase(orderData);
+      }
+    }
+
+    // اعتراض الضغط على أي رابط أو زر WhatsApp us
     document.addEventListener('click', function (e) {
       var target = e.target.closest('a, button');
       if (!target) return;
       var href = target.getAttribute('href') || target.href || '';
       var text = (target.innerText || '').toLowerCase();
-      var isWaClick = href.includes('wa.me') || href.includes('whatsapp.com') || text.includes('whatsapp us');
-
-      if (isWaClick && Date.now() - lastSentTime > 4000) {
-        lastSentTime = Date.now();
-        var orderData = extractOrderData(href);
-        sendOrderToSupabase(orderData);
+      if (href.includes('wa.me') || href.includes('whatsapp.com') || text.includes('whatsapp us')) {
+        handleTrigger(href);
       }
     }, true);
+
+    // احتياط: اعتراض الفتح البرمجي عبر window.open
+    var origOpen = window.open;
+    window.open = function (url, target, features) {
+      if (typeof url === 'string' && (url.includes('wa.me') || url.includes('whatsapp.com'))) {
+        handleTrigger(url);
+      }
+      return origOpen.call(window, url, target, features);
+    };
   })();
 </script>
 </body></html>
