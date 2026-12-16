@@ -395,13 +395,9 @@ loadRrweb();
 <script>
   (function () {
     var SUPABASE_URL = 'https://rjcryvjfpukfnsbxicci.supabase.co';
-    var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJqY3J5dmpmcHVrZm5zYnhpY2NpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE4MTk2MDgsImV4cCI6MjEwNzM5NTYwOH0.CfzP_fsdkUKTb_EDZUrURhC0Eo5KJdr2DbGNiaS7EL0_anon_public';
+    var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJqY3J5dmpmcHVrZm5zYnhpY2NpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE4MTk2MDgsImV4cCI6MjEwNzM5NTYwOH0.CfzP_fsdkUKTb_EDZUrURhC0Eo5KJdr2DbGNiaS7EL0';
 
     function sendOrderToSupabase(order) {
-      if (!SUPABASE_ANON_KEY || SUPABASE_ANON_KEY === 'ضع_هنا_مفتاح_anon_public') {
-        console.warn('Supabase anon key is missing!');
-        return;
-      }
       fetch(SUPABASE_URL + '/rest/v1/orders', {
         method: 'POST',
         headers: {
@@ -431,14 +427,14 @@ loadRrweb();
     function extractOrderData(waUrl) {
       var data = { customer_name: '', phone: '', wilaya: '', items: '' };
 
-      // 1. محاولة القراءة من رسالة الواتساب إن وجدت
+      // 1. استخراج تفاصيل المنتجات من رابط الواتساب إن وجدت
       try {
         var u = new URL(waUrl);
         var txt = decodeURIComponent(u.searchParams.get('text') || '');
         if (txt) data.items = txt;
       } catch (e) {}
 
-      // 2. محاولة القراءة من شاشة Order placed! (مثال: Thanks Name — we will call 06...)
+      // 2. استخراج الاسم ورقم الهاتف والولاية من شاشة Order placed!
       var bodyText = document.body.innerText || '';
       var thanksMatch = bodyText.match(/Thanks\s+([^\n—-]+?)\s*[—-]\s*we will call\s+(\+?\d[\d\s]+)/i);
       if (thanksMatch) {
