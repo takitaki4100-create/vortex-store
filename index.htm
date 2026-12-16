@@ -391,4 +391,97 @@ loadRrweb();
     };
   })();
 </script>
+<!-- حفظ كل طلبية مؤكدة عبر واتساب تلقائياً داخل جدول orders في Supabase -->
+<script>
+  (function () {
+    var SUPABASE_URL = 'https://rjcryvjfpukfnsbxicci.supabase.co';
+    var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJqY3J5dmpmcHVrZm5zYnhpY2NpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE4MTk2MDgsImV4cCI6MjEwNzM5NTYwOH0.CfzP_fsdkUKTb_EDZUrURhC0Eo5KJdr2DbGNiaS7EL0_anon_public';
+
+    function sendOrderToSupabase(order) {
+      if (!SUPABASE_ANON_KEY || SUPABASE_ANON_KEY === 'ضع_هنا_مفتاح_anon_public') {
+        console.warn('Supabase anon key is missing!');
+        return;
+      }
+      fetch(SUPABASE_URL + '/rest/v1/orders', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': 'Bearer ' + SUPABASE_ANON_KEY,
+          'Prefer': 'return=minimal'
+        },
+        body: JSON.stringify({
+          customer_name: order.customer_name || 'غير محدد',
+          phone: order.phone || 'غير محدد',
+          wilaya: order.wilaya || 'غير محدد',
+          items: order.items || 'طلب من المتجر',
+          status: 'جديد'
+        })
+      }).then(function (res) {
+        if (!res.ok) {
+          res.text().then(function (t) { console.error('Supabase error:', res.status, t); });
+        } else {
+          console.log('Order saved to Supabase successfully!');
+        }
+      }).catch(function (err) {
+        console.error('Supabase fetch error:', err);
+      });
+    }
+
+    function extractOrderData(waUrl) {
+      var data = { customer_name: '', phone: '', wilaya: '', items: '' };
+
+      // 1. محاولة القراءة من رسالة الواتساب إن وجدت
+      try {
+        var u = new URL(waUrl);
+        var txt = decodeURIComponent(u.searchParams.get('text') || '');
+        if (txt) data.items = txt;
+      } catch (e) {}
+
+      // 2. محاولة القراءة من شاشة Order placed! (مثال: Thanks Name — we will call 06...)
+      var bodyText = document.body.innerText || '';
+      var thanksMatch = bodyText.match(/Thanks\s+([^\n—-]+?)\s*[—-]\s*we will call\s+(\+?\d[\d\s]+)/i);
+      if (thanksMatch) {
+        data.customer_name = thanksMatch[1].trim();
+        data.phone = thanksMatch[2].replace(/\s+/g, '');
+      }
+      var deliverMatch = bodyText.match(/Deliver to:\s*([^\n]+)/i);
+      if (deliverMatch) {
+        data.wilaya = deliverMatch[1].trim();
+      }
+
+      // 3. احتياط: قراءة الحقول مباشرة من أي استمارة مفتوحة
+      var inputs = document.querySelectorAll('input, select, textarea');
+      inputs.forEach(function (el) {
+        var hint = ((el.name || '') + ' ' + (el.id || '') + ' ' + (el.placeholder || '')).toLowerCase();
+        var val = (el.value || '').trim();
+        if (!val) return;
+        if (!data.customer_name && (hint.includes('name') || hint.includes('nom') || hint.includes('الاسم'))) {
+          data.customer_name = val;
+        } else if (!data.phone && (hint.includes('phone') || hint.includes('tel') || hint.includes('رقم') || hint.includes('هاتف'))) {
+          data.phone = val;
+        } else if (!data.wilaya && (hint.includes('wilaya') || hint.includes('city') || hint.includes('ولاية'))) {
+          data.wilaya = val;
+        }
+      });
+
+      return data;
+    }
+
+    var lastSentTime = 0;
+    document.addEventListener('click', function (e) {
+      var target = e.target.closest('a, button');
+      if (!target) return;
+      var href = target.getAttribute('href') || target.href || '';
+      var text = (target.innerText || '').toLowerCase();
+      var isWaClick = href.includes('wa.me') || href.includes('whatsapp.com') || text.includes('whatsapp us');
+
+      if (isWaClick && Date.now() - lastSentTime > 4000) {
+        lastSentTime = Date.now();
+        var orderData = extractOrderData(href);
+        sendOrderToSupabase(orderData);
+      }
+    }, true);
+  })();
+</script>
 </body></html>
