@@ -357,35 +357,38 @@ loadRrweb();
     }, 450);
   })();
 </script>
-<!-- تحويل تلقائي لأي رقم واتساب وهمي إلى رقمك الحقيقي -->
+<!-- إجبار جميع روابط وأزرار واتساب في المتجر على الفتح برقمك 0775854998 -->
 <script>
   (function () {
     var MY_WA = '213775854998';
 
-    function fixWaUrl(url) {
-      if (typeof url === 'string' && (url.includes('wa.me') || url.includes('whatsapp.com'))) {
-        return url
-          .replace(/213555001122/g, MY_WA)
-          .replace(/0555001122/g, MY_WA)
-          .replace(/555001122/g, '775854998')
-          .replace(/\+?213[\s-]*555[\s-]*00[\s-]*11[\s-]*22/g, MY_WA);
+    function forceMyWhatsApp(url) {
+      if (typeof url !== 'string') return url;
+      if (url.includes('wa.me/')) {
+        return url.replace(/(wa\.me\/)(\+?[\d%20\s-]+)/i, '$1' + MY_WA);
+      }
+      if (url.includes('whatsapp.com') && url.includes('phone=')) {
+        return url.replace(/(phone=)(\+?[\d%20\s-]+)/i, '$1' + MY_WA);
       }
       return url;
     }
 
-    // اعتراض أي عملية فتح نافذة جديدة (window.open)
+    // تحديث جميع روابط واتساب الموجودة أو التي تظهر لاحقاً (مثل زر WhatsApp us)
+    setInterval(function () {
+      document.querySelectorAll('a[href*="wa.me"], a[href*="whatsapp.com"]').forEach(function (a) {
+        var fixed = forceMyWhatsApp(a.getAttribute('href') || a.href);
+        if (fixed && a.href !== fixed) {
+          a.setAttribute('href', fixed);
+          a.href = fixed;
+        }
+      });
+    }, 300);
+
+    // احتياط إضافي إذا كان الزر يفتح عبر window.open
     var origOpen = window.open;
     window.open = function (url, target, features) {
-      return origOpen.call(window, fixWaUrl(url), target, features);
+      return origOpen.call(window, forceMyWhatsApp(url), target, features);
     };
-
-    // اعتراض أي ضغطة على رابط واتساب في الصفحة
-    document.addEventListener('click', function (e) {
-      var a = e.target.closest('a');
-      if (a && a.href && (a.href.includes('wa.me') || a.href.includes('whatsapp.com'))) {
-        a.href = fixWaUrl(a.href);
-      }
-    }, true);
   })();
 </script>
 </body></html>
