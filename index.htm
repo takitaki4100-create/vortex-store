@@ -407,5 +407,65 @@ loadRrweb();
     };
   })();
 </script>
+<script>
+  (function () {
+    var SUPABASE_URL = 'https://rjcryvjfpukfnsbxicci.supabase.co';
+    var SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJqY3J5dmpmcHVrZm5zYnhpY2NpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE4MTk2MDgsImV4cCI6MjEwNzM5NTYwOH0.CfzP_fsdkUKTb_EDZUrURhC0Eo5KJdr2DbGNiaS7EL0';
+    var sentOrders = {};
 
+    function saveOrderToSupabase(order) {
+      fetch(SUPABASE_URL + '/rest/v1/orders', {
+        method: 'POST',
+        keepalive: true,
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': 'Bearer ' + SUPABASE_KEY,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=minimal'
+        },
+        body: JSON.stringify({
+          customer_name: order.customer_name || 'غير محدد',
+          phone: order.phone || 'غير محدد',
+          wilaya: order.wilaya || 'غير محدد',
+          items: order.items || 'طلب من المتجر',
+          status: 'pending'
+        })
+      }).then(function (res) {
+        if (res.ok) {
+          console.log('Order saved automatically:', order);
+        } else {
+          res.text().then(function (t) { console.error('Supabase error:', res.status, t); });
+        }
+      }).catch(function (err) {
+        console.error('Supabase fetch error:', err);
+      });
+    }
+
+    setInterval(function () {
+      var text = document.body ? (document.body.innerText || '') : '';
+      var codeMatch = text.match(/\b(VX-\d+)\b/i);
+      var thanksMatch = text.match(/Thanks\s+([^\n—-]+?)\s*[—-]\s*we will call\s+(\+?\d[\d\s]+)/i);
+      if (!codeMatch || !thanksMatch) return;
+
+      var orderCode = codeMatch[1].toUpperCase();
+      if (sentOrders[orderCode]) return;
+      sentOrders[orderCode] = true;
+
+      var deliverMatch = text.match(/Deliver to:\s*([^\n]+)/i);
+      var itemMatch = text.match(/([^\n]+×\s*\d+)/);
+      var totalMatch = text.match(/To pay on delivery[\s\S]{0,60}?([\d\s]+DA)/i);
+
+      var itemsSummary = orderCode;
+      if (itemMatch) itemsSummary += ' | ' + itemMatch[1].trim();
+      if (totalMatch) itemsSummary += ' | ' + totalMatch[1].replace(/\s+/g, ' ').trim();
+
+      saveOrderToSupabase({
+        customer_name: thanksMatch[1].trim(),
+        phone: thanksMatch[2].replace(/\s+/g, ''),
+        wilaya: deliverMatch ? deliverMatch[1].trim() : 'غير محدد',
+        items: itemsSummary
+      });
+    }, 700);
+  })();
+</script>
 </body></html>
