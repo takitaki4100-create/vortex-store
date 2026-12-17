@@ -123,7 +123,7 @@ loadRrweb();
   (function () {
     // ضع رابط مشروعك ومفتاح anon من Supabase هنا لتسجيل الطلبات في قاعدة البيانات تلقائياً
     var SUPABASE_URL = 'https://rjcryvjfpukfnsbxicci.supabase.co';
-    var SUPABASE_KEY = 'https://rjcryvjfpukfnsbxicci.supabase.co/rest/v1/';
+    var SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJqY3J5dmpmcHVrZm5zYnhpY2NpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE4MTk2MDgsImV4cCI6MjEwNzM5NTYwOH0.CfzP_fsdkUKTb_EDZUrURhC0Eo5KJdr2DbGNiaS7EL0';
 
     var FLAGS = {
       ar: '<svg width="18" height="13" viewBox="0 0 18 13" style="border-radius:2px;flex-shrink:0;"><rect width="9" height="13" fill="#006233"/><rect x="9" width="9" height="13" fill="#ffffff"/><circle cx="9.6" cy="6.5" r="3.2" fill="#d21034"/><circle cx="10.5" cy="6.5" r="2.5" fill="#ffffff"/><polygon points="10.6,5.2 11,6.2 12.1,6.2 11.2,6.8 11.5,7.8 10.6,7.2 9.7,7.8 10,6.8 9.1,6.2 10.2,6.2" fill="#d21034"/></svg>',
@@ -391,102 +391,5 @@ loadRrweb();
     };
   })();
 </script>
-<!-- حفظ كل طلبية مؤكدة عبر WhatsApp us تلقائياً في Supabase (مع keepalive) -->
-<script>
-  (function () {
-    var SUPABASE_URL = 'https://rjcryvjfpukfnsbxicci.supabase.co';
-    var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJqY3J5dmpmcHVrZm5zYnhpY2NpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE4MTk2MDgsImV4cCI6MjEwNzM5NTYwOH0.CfzP_fsdkUKTb_EDZUrURhC0Eo5KJdr2DbGNiaS7EL0';
 
-    function sendOrderToSupabase(order) {
-      fetch(SUPABASE_URL + '/rest/v1/orders', {
-        method: 'POST',
-        keepalive: true,
-        headers: {
-          'Content-Type': 'application/json',
-          'apikey': SUPABASE_ANON_KEY,
-          'Authorization': 'Bearer ' + SUPABASE_ANON_KEY,
-          'Prefer': 'return=minimal'
-        },
-        body: JSON.stringify({
-          customer_name: order.customer_name || 'غير محدد',
-          phone: order.phone || 'غير محدد',
-          wilaya: order.wilaya || 'غير محدد',
-          items: order.items || 'طلب من المتجر',
-          status: 'جديد'
-        })
-      }).catch(function (err) {
-        console.error('Supabase error:', err);
-      });
-    }
-
-    function extractOrderData(waUrl) {
-      var data = { customer_name: '', phone: '', wilaya: '', items: '' };
-
-      // 1. استخراج نص الطلبية والمنتج من رابط الواتساب إن وجد
-      try {
-        var u = new URL(waUrl);
-        var txt = decodeURIComponent(u.searchParams.get('text') || '');
-        if (txt) data.items = txt;
-      } catch (e) {}
-
-      // 2. استخراج الاسم ورقم الهاتف والولاية من شاشة Order placed!
-      var bodyText = document.body.innerText || '';
-      var thanksMatch = bodyText.match(/Thanks\s+([^\n—-]+?)\s*[—-]\s*we will call\s+(\+?\d[\d\s]+)/i);
-      if (thanksMatch) {
-        data.customer_name = thanksMatch[1].trim();
-        data.phone = thanksMatch[2].replace(/\s+/g, '');
-      }
-      var deliverMatch = bodyText.match(/Deliver to:\s*([^\n]+)/i);
-      if (deliverMatch) {
-        data.wilaya = deliverMatch[1].trim();
-      }
-
-      // 3. احتياط: قراءة الحقول مباشرة من أي استمارة مفتوحة
-      var inputs = document.querySelectorAll('input, select, textarea');
-      inputs.forEach(function (el) {
-        var hint = ((el.name || '') + ' ' + (el.id || '') + ' ' + (el.placeholder || '')).toLowerCase();
-        var val = (el.value || '').trim();
-        if (!val) return;
-        if (!data.customer_name && (hint.includes('name') || hint.includes('nom') || hint.includes('الاسم'))) {
-          data.customer_name = val;
-        } else if (!data.phone && (hint.includes('phone') || hint.includes('tel') || hint.includes('رقم') || hint.includes('هاتف'))) {
-          data.phone = val;
-        } else if (!data.wilaya && (hint.includes('wilaya') || hint.includes('city') || hint.includes('ولاية'))) {
-          data.wilaya = val;
-        }
-      });
-
-      return data;
-    }
-
-    var lastSentTime = 0;
-    function handleTrigger(waUrl) {
-      if (Date.now() - lastSentTime > 3000) {
-        lastSentTime = Date.now();
-        var orderData = extractOrderData(waUrl || '');
-        sendOrderToSupabase(orderData);
-      }
-    }
-
-    // اعتراض الضغط على أي رابط أو زر WhatsApp us
-    document.addEventListener('click', function (e) {
-      var target = e.target.closest('a, button');
-      if (!target) return;
-      var href = target.getAttribute('href') || target.href || '';
-      var text = (target.innerText || '').toLowerCase();
-      if (href.includes('wa.me') || href.includes('whatsapp.com') || text.includes('whatsapp us')) {
-        handleTrigger(href);
-      }
-    }, true);
-
-    // احتياط: اعتراض الفتح البرمجي عبر window.open
-    var origOpen = window.open;
-    window.open = function (url, target, features) {
-      if (typeof url === 'string' && (url.includes('wa.me') || url.includes('whatsapp.com'))) {
-        handleTrigger(url);
-      }
-      return origOpen.call(window, url, target, features);
-    };
-  })();
-</script>
 </body></html>
