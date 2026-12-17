@@ -246,27 +246,43 @@ loadRrweb();
       var wilaya = document.getElementById('co-wilaya').value;
       var items = document.getElementById('co-items').value.trim();
 
-      // إرسال البيانات إلى Supabase إذا تم إدخال المفاتيح
-      if (SUPABASE_URL.startsWith('http') && SUPABASE_KEY.length > 20) {
-        fetch(SUPABASE_URL + '/rest/v1/orders', {
-          method: 'POST',
-          headers: {
-            'apikey': SUPABASE_KEY,
-            'Authorization': 'Bearer ' + SUPABASE_KEY,
-            'Content-Type': 'application/json',
-            'Prefer': 'return=minimal'
-          },
-          body: JSON.stringify({ customer_name: name, phone: phone, wilaya: wilaya, items: items, status: 'pending' })
-        }).catch(function () {});
-      }
-
       var msg = 'طلب جديد من متجر VORTEX STORE 🛍️\n'
               + '👤 الاسم: ' + name + '\n'
               + '📞 الهاتف: ' + phone + '\n'
               + '📍 الولاية: ' + wilaya + '\n'
               + '📦 المنتجات: ' + items;
-      window.open('https://wa.me/213775854998?text=' + encodeURIComponent(msg), '_blank');
-      document.getElementById('vortex-checkout-modal').style.display = 'none';
+
+      var waUrl = 'https://wa.me/213775854998?text=' + encodeURIComponent(msg);
+
+      fetch(SUPABASE_URL + '/rest/v1/orders', {
+        method: 'POST',
+        keepalive: true,
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': 'Bearer ' + SUPABASE_KEY,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=minimal'
+        },
+        body: JSON.stringify({
+          customer_name: name || 'غير محدد',
+          phone: phone || 'غير محدد',
+          wilaya: wilaya || 'غير محدد',
+          items: items || 'طلب من المتجر',
+          status: 'pending'
+        })
+      }).then(function (res) {
+        if (!res.ok) {
+          res.text().then(function (t) { console.error('Supabase error:', res.status, t); });
+        } else {
+          console.log('Order saved!');
+        }
+      }).catch(function (err) {
+        console.error('Supabase fetch error:', err);
+      }).finally(function () {
+        window.open(waUrl, '_blank');
+        document.getElementById('vortex-checkout-modal').style.display = 'none';
+      });
+    };
     };
 
     document.getElementById('saqsini-close').onclick = function () {
